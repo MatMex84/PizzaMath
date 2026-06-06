@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f0e0c">
+<title>PizzaMath — Calcolatore Impasto</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0e0c;
+    --surface: #1a1814;
+    --surface2: #232018;
+    --border: #2e2a22;
+    --accent: #e8a020;
+    --text: #f0ece4;
+    --text-dim: #8a8270;
+    --text-muted: #504a3c;
+    --radius: 4px;
+    --px: 16px;         /* base horizontal padding mobile */
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-top: env(safe-area-inset-top, 0px);
+  }
+
+  @media (min-width: 600px) { :root { --px: 24px; } }
+  @media (min-width: 900px) { :root { --px: 40px; } }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html { height: -webkit-fill-available; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    min-height: -webkit-fill-available;
+    -webkit-text-size-adjust: 100%;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.5;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: relative;
+    z-index: 1;
+    border-bottom: 1px solid var(--border);
+    padding: 14px var(--px);
+    padding-top: calc(14px + var(--safe-top));
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(1.8rem, 6vw, 2.6rem);
+    letter-spacing: 0.04em;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .logo span { color: var(--text-dim); }
+
+  .tagline {
+    font-family: 'DM Mono', monospace;
+    font-size: clamp(0.55rem, 2vw, 0.7rem);
+    color: var(--text-muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-top: 3px;
+    display: none;
+  }
+  @media (min-width: 480px) { .tagline { display: block; } }
+
+  /* ── TAB NAV ── */
+  .tab-nav {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    padding: 0 var(--px);
+  }
+
+  .tab-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: clamp(0.65rem, 2.5vw, 0.7rem);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding: 14px 16px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: all 0.15s;
+    white-space: nowrap;
+    -webkit-appearance: none;
+  }
+  .tab-btn:hover { color: var(--text-dim); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── CONTAINER ── */
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 20px var(--px) calc(40px + var(--safe-bottom));
+    display: grid;
+    gap: 20px;
+  }
+  @media (min-width: 600px) { .container { padding-top: 32px; gap: 28px; } }
+  @media (min-width: 900px) { .container { padding-top: 40px; gap: 32px; } }
+
+  /* ── SECTION ── */
+  .section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    animation: fadeIn 0.3s ease both;
+  }
+  .section:nth-child(2) { animation-delay: 0.06s; }
+  .section:nth-child(3) { animation-delay: 0.12s; }
+  .section:nth-child(4) { animation-delay: 0.18s; }
+
+  .section-header {
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .section-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .section-body { padding: 16px 14px; }
+  @media (min-width: 600px) { .section-body { padding: 22px 20px; } }
+
+  /* ── INPUT GRID ── */
+  .input-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  @media (min-width: 480px) {
+    .input-grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 18px; }
+  }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+
+  .field label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .field-desc { font-size: 0.7rem; color: var(--text-muted); margin-top: -2px; }
+
+  .input-wrap {
+    display: flex;
+    align-items: center;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    transition: border-color 0.15s;
+    overflow: hidden;
+  }
+  .input-wrap:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(232,160,32,0.12);
+  }
+
+  .input-wrap input {
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 1.15rem;
+    font-weight: 500;
+    padding: 13px 12px;
+    width: 100%;
+    min-width: 0;
+    -moz-appearance: textfield;
+    -webkit-appearance: none;
+  }
+  .input-wrap input::-webkit-outer-spin-button,
+  .input-wrap input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+  /* Increase tap target on mobile */
+  @media (max-width: 599px) {
+    .input-wrap input { padding: 15px 12px; font-size: 1.2rem; }
+  }
+
+  .unit {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    padding-right: 10px;
+    white-space: nowrap;
+  }
+
+  /* ── PANETTI ── */
+  .panetti-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+  }
+
+  .divider { height: 1px; background: var(--border); margin: 0 -14px; }
+  @media (min-width: 600px) { .divider { margin: 0 -20px; } }
+
+  /* ── SUMMARY CARDS ── */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+  }
+  @media (min-width: 480px) {
+    .summary-grid { grid-template-columns: repeat(5, 1fr); }
+  }
+
+  .summary-card {
+    background: var(--surface);
+    padding: 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  @media (min-width: 600px) { .summary-card { padding: 18px 16px; } }
+
+  .summary-card .s-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.58rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+  }
+
+  .summary-card .s-value {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(1.4rem, 5vw, 2rem);
+    letter-spacing: 0.04em;
+    color: var(--accent);
+    line-height: 1.1;
+  }
+
+  .summary-card .s-unit {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.58rem;
+    color: var(--text-muted);
+  }
+
+  /* ── RESULTS TABLE ── */
+  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+  .results-table { width: 100%; border-collapse: collapse; min-width: 320px; }
+
+  .results-table th {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    text-align: right;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 400;
+    white-space: nowrap;
+  }
+  .results-table th:first-child { text-align: left; }
+
+  .results-table td {
+    padding: 12px;
+    text-align: right;
+    border-bottom: 1px solid var(--border);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.88rem;
+    color: var(--text-dim);
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  .results-table td:first-child {
+    text-align: left;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 500;
+    font-size: 0.88rem;
+    color: var(--text);
+  }
+  .results-table tr:last-child td { border-bottom: none; }
+  .results-table tr:active td { background: rgba(255,255,255,0.02); }
+
+  .val-accent { color: var(--accent) !important; }
+  .row-total td { background: var(--surface2); color: var(--text) !important; font-weight: 500; }
+  .row-total td:first-child { font-weight: 600; color: var(--accent) !important; }
+
+  /* ── MISC ── */
+  .biga-badge {
+    display: inline-flex;
+    align-items: center;
+    background: rgba(232,160,32,0.12);
+    border: 1px solid rgba(232,160,32,0.25);
+    border-radius: 2px;
+    padding: 3px 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--accent);
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+
+  .btn-reset {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 8px 14px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all 0.15s;
+    -webkit-appearance: none;
+  }
+  .btn-reset:active { border-color: var(--text-muted); color: var(--text-dim); }
+
+  .header-actions { margin-left: auto; }
+
+  .alert {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    background: rgba(196,83,26,0.1);
+    border: 1px solid rgba(196,83,26,0.3);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    font-size: 0.8rem;
+    color: #e07050;
+    margin-top: 14px;
+  }
+  .alert.show { display: flex; }
+
+  .scale-bar { display: flex; gap: 3px; align-items: center; margin-top: 6px; }
+  .scale-seg { height: 3px; flex: 1; border-radius: 2px; background: var(--border); transition: background 0.3s; }
+  .scale-seg.active { background: var(--accent); }
+
+  /* ══════════════════════════
+     PROCEDIMENTO
+     ══════════════════════════ */
+
+  .proc-intro {
+    background: rgba(232,160,32,0.06);
+    border: 1px solid rgba(232,160,32,0.2);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+  .proc-intro strong { color: var(--accent); }
+
+  .fase-list { display: grid; gap: 0; }
+
+  .fase-card {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+  @media (min-width: 480px) { .fase-card { grid-template-columns: 56px 1fr; } }
+  .fase-card:last-child { border-bottom: none; }
+  .fase-card:active { background: rgba(255,255,255,0.015); }
+
+  .fase-number {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 18px 0 18px 14px;
+    gap: 6px;
+  }
+
+  .fase-num-label {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(1.3rem, 4vw, 1.8rem);
+    color: var(--accent);
+    line-height: 1;
+    opacity: 0.4;
+  }
+
+  .fase-line { width: 1px; flex: 1; min-height: 16px; background: var(--border); }
+
+  .fase-body { padding: 18px 14px 18px 12px; }
+  @media (min-width: 600px) { .fase-body { padding: 20px 20px 20px 16px; } }
+
+  .fase-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+
+  .fase-icon { font-size: 1.1rem; line-height: 1; }
+
+  .fase-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(1.1rem, 4vw, 1.3rem);
+    letter-spacing: 0.04em;
+    color: var(--text);
+  }
+
+  .fase-timing {
+    margin-left: auto;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--text-muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: var(--surface2);
+    padding: 3px 7px;
+    border-radius: 2px;
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  .step-list { display: flex; flex-direction: column; gap: 9px; }
+
+  .step-item {
+    display: flex;
+    gap: 9px;
+    align-items: baseline;
+    font-size: clamp(0.82rem, 2.8vw, 0.86rem);
+    color: var(--text-dim);
+    line-height: 1.55;
+  }
+
+  .step-bullet {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.58rem;
+    color: var(--accent);
+    opacity: 0.7;
+    flex-shrink: 0;
+    margin-top: 5px;
+  }
+
+  .step-item strong { color: var(--text); font-weight: 600; }
+  .step-item em { color: var(--accent); font-style: normal; font-weight: 500; }
+
+  .param-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 10px;
+  }
+
+  .chip {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--text-dim);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 4px 9px;
+    letter-spacing: 0.04em;
+  }
+  .chip.highlight {
+    color: var(--accent);
+    border-color: rgba(232,160,32,0.3);
+    background: rgba(232,160,32,0.06);
+  }
+
+  .nota-box {
+    background: rgba(106,170,100,0.06);
+    border-left: 3px solid rgba(106,170,100,0.4);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    padding: 10px 12px;
+    margin-top: 10px;
+    font-size: 0.8rem;
+    color: #6aaa64;
+    line-height: 1.5;
+  }
+
+  .avviso-box {
+    background: rgba(232,160,32,0.06);
+    border-left: 3px solid rgba(232,160,32,0.4);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    padding: 10px 12px;
+    margin-top: 10px;
+    font-size: 0.8rem;
+    color: var(--accent);
+    line-height: 1.5;
+  }
+
+  .temp-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+  }
+  .temp-table th {
+    background: var(--bg);
+    color: var(--text-muted);
+    text-align: left;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    font-weight: 400;
+    font-size: 0.6rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .temp-table td {
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    vertical-align: middle;
+  }
+  .temp-table td:first-child { color: var(--text); }
+
+  .shelf-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .shelf-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+  }
+  .shelf-card .sh-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+  .shelf-card .sh-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.6rem;
+    color: var(--accent);
+  }
+  .shelf-card .sh-unit {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--text-muted);
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 14px var(--px);
+    padding-bottom: calc(14px + var(--safe-bottom));
+    font-family: 'DM Mono', monospace;
+    font-size: 0.58rem;
+    color: var(--text-muted);
+    letter-spacing: 0.08em;
+    border-top: 1px solid var(--border);
+  }
+
+  .copyright {
+    opacity: 0.35;
+    font-size: 0.58rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Pizza<span>Math</span></div>
+    <div class="tagline">Pizza in Pala &amp; Teglia alla Romana · Biga Salata</div>
+  </div>
+</header>
+
+<nav class="tab-nav">
+  <button class="tab-btn active" onclick="switchTab('calcolatore', this)">⚖ Calcolatore</button>
+  <button class="tab-btn" onclick="switchTab('procedimento', this)">📋 Procedimento</button>
+</nav>
+
+<!-- ═══════════════════════
+     TAB CALCOLATORE
+     ═══════════════════════ -->
+<div id="tab-calcolatore" class="tab-panel active">
+<div class="container">
+
+  <div class="section">
+    <div class="section-header">
+      <div class="section-dot"></div>
+      <div class="section-label">Parametri base</div>
+      <div class="header-actions">
+        <button class="btn-reset" onclick="resetValues()">↺ Reset</button>
+      </div>
+    </div>
+    <div class="section-body">
+      <div class="input-grid">
+        <div class="field">
+          <label>Idratazione</label>
+          <div class="field-desc">% acqua / farina</div>
+          <div class="input-wrap">
+            <input type="number" id="idratazione" value="80" min="50" max="100" step="1"
+              inputmode="decimal" oninput="calc()">
+            <span class="unit">%</span>
+          </div>
+          <div class="scale-bar" id="idra-bar">
+            <div class="scale-seg"></div><div class="scale-seg"></div><div class="scale-seg"></div>
+            <div class="scale-seg"></div><div class="scale-seg"></div><div class="scale-seg"></div>
+            <div class="scale-seg"></div><div class="scale-seg"></div>
+            <div class="scale-seg"></div><div class="scale-seg"></div>
+          </div>
+        </div>
+        <div class="field">
+          <label>% Biga</label>
+          <div class="field-desc">farina in biga</div>
+          <div class="input-wrap">
+            <input type="number" id="percBiga" value="80" min="10" max="100" step="5"
+              inputmode="decimal" oninput="calc()">
+            <span class="unit">%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider" style="margin-top:20px;margin-bottom:18px;"></div>
+
+      <div class="section-label" style="margin-bottom:12px;">Panetti</div>
+
+      <div class="panetti-row">
+        <div class="field">
+          <label>Quantità</label>
+          <div class="input-wrap">
+            <input type="number" id="q0" value="3" min="0" step="1" inputmode="numeric" oninput="calc()">
+            <span class="unit">pz</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Grammi</label>
+          <div class="input-wrap">
+            <input type="number" id="g0" value="400" min="0" step="10" inputmode="decimal" oninput="calc()">
+            <span class="unit">g</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panetti-row" style="margin-top:10px;">
+        <div class="field">
+          <label>Quantità</label>
+          <div class="input-wrap">
+            <input type="number" id="q1" value="0" min="0" step="1" inputmode="numeric" oninput="calc()">
+            <span class="unit">pz</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Grammi</label>
+          <div class="input-wrap">
+            <input type="number" id="g1" value="0" min="0" step="10" inputmode="decimal" oninput="calc()">
+            <span class="unit">g</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="alert" id="alert-zero">⚠ Imposta almeno un panetto con quantità e grammi maggiori di zero.</div>
+    </div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-dot"></div>
+      <div class="section-label">Riepilogo impasto</div>
+      <div class="header-actions">
+        <span class="biga-badge" id="biga-badge">BIGA 80%</span>
+      </div>
+    </div>
+    <div class="summary-grid">
+      <div class="summary-card">
+        <div class="s-label">Tot. Impasto</div>
+        <div class="s-value" id="s-tot">1200</div>
+        <div class="s-unit">grammi</div>
+      </div>
+      <div class="summary-card">
+        <div class="s-label">Farina</div>
+        <div class="s-value" id="s-farina">666</div>
+        <div class="s-unit">grammi</div>
+      </div>
+      <div class="summary-card">
+        <div class="s-label">Acqua</div>
+        <div class="s-value" id="s-acqua">533</div>
+        <div class="s-unit">grammi</div>
+      </div>
+      <div class="summary-card">
+        <div class="s-label">Sale</div>
+        <div class="s-value" id="s-sale">16.7</div>
+        <div class="s-unit">grammi</div>
+      </div>
+      <div class="summary-card">
+        <div class="s-label">Lievito</div>
+        <div class="s-value" id="s-lievito">4.3</div>
+        <div class="s-unit">grammi</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DETAIL TABLE -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-dot"></div>
+      <div class="section-label">Dettaglio Biga / Rinfresco</div>
+    </div>
+    <div class="table-scroll">
+      <table class="results-table">
+        <thead>
+          <tr>
+            <th>Ingrediente</th>
+            <th id="th-biga">BIGA 80%</th>
+            <th>RINFRESCO</th>
+            <th>TOTALE</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>🌾 Farina</td>
+            <td id="biga-farina">533</td><td id="rinf-farina">133</td><td class="val-accent" id="tot-farina">666</td>
+          </tr>
+          <tr>
+            <td>💧 Acqua</td>
+            <td id="biga-acqua">293</td><td id="rinf-acqua">240</td><td class="val-accent" id="tot-acqua">533</td>
+          </tr>
+          <tr>
+            <td>🧂 Sale</td>
+            <td id="biga-sale">10.7</td><td id="rinf-sale">6.0</td><td class="val-accent" id="tot-sale">16.7</td>
+          </tr>
+          <tr>
+            <td>🦠 Lievito</td>
+            <td id="biga-lievito">4.3</td><td id="rinf-lievito">—</td><td class="val-accent" id="tot-lievito">4.3</td>
+          </tr>
+          <tr>
+            <td>🌿 Malto</td>
+            <td id="biga-malto">—</td><td id="rinf-malto">6.4</td><td class="val-accent" id="tot-malto">6.4</td>
+          </tr>
+          <tr class="row-total">
+            <td>TOTALE</td>
+            <td id="biga-tot">841</td><td id="rinf-tot">386</td><td id="tot-imp">1227</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<!-- ═══════════════════════
+     TAB PROCEDIMENTO
+     ═══════════════════════ -->
+<div id="tab-procedimento" class="tab-panel">
+<div class="container">
+
+  <div class="section">
+    <div class="section-header">
+      <div class="section-dot"></div>
+      <div class="section-label">Pizza in Pala &amp; Teglia alla Romana — Biga Salata v1.0</div>
+    </div>
+    <div class="section-body">
+      <div class="proc-intro">
+        Procedimento in <strong>2 fasi</strong>: un preimpasto (biga salata) che rappresenta l'<strong>80% della farina totale</strong>, seguito dal rinfresco con il restante 20%. Il risultato è una pizza ad alta idratazione, leggera e digeribile con struttura alveolata.
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-header">
+      <div class="section-dot"></div>
+      <div class="section-label">Fasi di produzione</div>
+    </div>
+    <div class="fase-list">
+
+      <!-- 01 -->
+      <div class="fase-card">
+        <div class="fase-number">
+          <div class="fase-num-label">01</div>
+          <div class="fase-line"></div>
+        </div>
+        <div class="fase-body">
+          <div class="fase-header">
+            <span class="fase-icon">🌾</span>
+            <div class="fase-title">Preimpasto (Biga Salata)</div>
+            <span class="fase-timing">Fase 1 di 5</span>
+          </div>
+          <div class="step-list">
+            <div class="step-item"><div class="step-bullet">▸</div><div>Pesa tutti gli ingredienti. In una parte dell'acqua <strong>sciogli il lievito</strong>.</div></div>
+            <div class="step-item"><div class="step-bullet">▸</div><div>In una vasca trasparente versa la farina, spargi il <strong>sale sulla farina</strong> e mescola a secco.</div></div>
+            <div class="step-item"><div class="step-bullet">▸</div><div>Aggiungi tutta l'acqua e amalgama con una spatola. Si formano grumi asciutti fuori ma umidi dentro: <strong>spezzali con le mani</strong> per esporre la parte umida alla farina.</div></div>
+            <div class="step-item"><div class="step-bullet">▸</div><div><em>Non schiacciare</em> energicamente: l'obiettivo è bagnare la farina <strong>senza sviluppare glutine</strong>.</div></div>
+            <div class="step-item"><div class="step-bullet">▸</div><div>Quando non rimane farina sul fondo, spezza in <strong>pallottole grezze</strong> e mettile nel contenitore di fermentazione.</div></div>
+          </div>
+          <div class="param-chips">
+            <span class="chip">Farina W320</span>
+            <span class="chip highlight">80% farine totali</span>
+            <span class="chip">Idrat. biga ~55%</span>
+            <span class="chip">Contenitore ×3 vol.</span>
+          </div>
+          <div class="nota-box">✓ Contenitore trasparente a sponde verticali, capace del triplo del volume iniziale. Coprire per evitare crosta.</div>
+        </div>
+      </div>
+
+      <!-- 02 -->
+      <div class="fase-card">
+        <div class="fase-number">
+          <div class="fase-num-label">02</div>
+          <div class="fase-line"></div>
+        </div>
+        <div class="fase-body">
+          <div class="fase-header">
+            <span class="fase-icon">🌡️</span>
+            <div class="fase-title">Fermentazione Biga</div>
+            <span class="fase-timing">Tempo variabile</span>
+          </div>
+          <div class="step-list">
+            <div class="step-item"><div class="step-bullet">▸</div><div>Lascia fermentare fino a <strong>maturazione completa</strong>. Temperatura e tempo sono <em>inversamente proporzionali</em>.</div></div>
+          </div>
+          <div class="table-scroll">
+            <table class="temp-table">
+              <thead><tr><th>Temperatura</th><th>Tempo indicativo</th><th>Note</th></tr></thead>
+              <tbody>
+                <tr><td>18°C</td><td>16–18 ore</td><td>Ideale per notte</td></tr>
+                <tr><td>21°C</td><td>12–14 ore</td><td>Ambiente fresco</td></tr>
+                <tr><td>25°C</td><td>8–10 ore</td><td>Estate / caldo</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="avviso-box">⚠ La biga è pronta quando ha circa <strong>triplicato</strong> il suo volume e la struttura interna è ben alveolata.</div>
+        </div>
+      </div>
+
+      <!-- 03 -->
+      <div class="fase-card">
+        <div class="fase-number">
+          <div class="fase-num-label">03</div>
+          <div class="fase-line"></div>
+        </div>
+        <div class="fase-body">
+          <div class="fase-header">
+            <span class="fase-icon">🌀</span>
+            <div class="fase-title">Rinfresco (Impasto finale)</div>
+            <span class="fase-timing">Fase 3 di 5</span>
+          </div>
+          <div class="step-list">
+            <div class="step-item"><div class="step-bullet">▸</div><div><strong>Raffredda</strong> tutti gli ingredienti del rinfresco (incluso il preimpasto): temperatura finale ≤ <em>25–26°C</em>.</div></div>
+            <div class="step-item"><div class="step-bullet">▸</div><div>In macchina: biga a pezzi grossi + farina di rinfresco + malto diastasico + <strong>200g acqua</strong> (idrat. ~60%). <strong>Velocità minima.</strong></div></div>
+            <div class="step-item"><div class="step-bullet">▸</div><div>Quando la superficie diventa <strong>liscia</strong>, aggiungi acqua a piccoli colpi da <em>3–4 cl</em> (≈ mezza tazzina da caffè) aspettando ogni volta che venga assorbita.</div></div>
+            <div class="step-item"><div class="step-bullet">▸</div><div>Segnale di assorbimento: impasto si "siede" e diventa lucido → poi si solleva e diventa <strong>opaco</strong> → acqua assorbita.</div></div>
+            <div class="step-item"><div class="step-bullet">▸</div><div>A <strong>metà acqua</strong> di rinfresco aggiungi tutto il sale. Aumenta gradualmente la velocità.</div></div>
+            <div class="step-item"><div class="step-bullet">▸</div><div>Alla fine: <strong>prova del velo</strong> — un lembo di impasto deve diventare sottilissimo e traslucido senza strapparsi.</div></div>
+            <div class="step-item"><div class="step-bullet">▸</div><div>Estrai su <em>banco unto con velo d'olio</em>, piega a libro, pirla leggermente, trasferisci nel contenitore. <strong>Segna il livello</strong> iniziale.</div></div>
+          </div>
+          <div class="param-chips">
+            <span class="chip">Farina W210–250</span>
+            <span class="chip highlight">20% farine totali</span>
+            <span class="chip">T finale ≤ 26°C</span>
+            <span class="chip">Malto diastasico 1,2%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 04 -->
+      <div class="fase-card">
+        <div class="fase-number">
+          <div class="fase-num-label">04</div>
+          <div class="fase-line"></div>
+        </div>
+        <div class="fase-body">
+          <div class="fase-header">
+            <span class="fase-icon">📦</span>
+            <div class="fase-title">Puntata, Staglio e Formatura</div>
+            <span class="fase-timing">Fase 4 di 5</span>
+          </div>
+          <div class="step-list">
+            <div class="step-item"><div class="step-bullet">▸</div><div><strong>Puntata:</strong> lascia riposare l'impasto nel contenitore fino al <em>raddoppio di volume</em>.</div></div>
+            <div class="step-item"><div class="step-bullet">▸</div><div><strong>Staglio:</strong> spolverizza il piano con semola rimacinata, ribalta l'impasto e taglia i panetti con tagliapasta + bilancia. Rispetta il <em>verso di lievitazione</em>.</div></div>
+            <div class="step-item"><div class="step-bullet">▸</div><div><strong>Formatura:</strong> piega i panetti e dagli tensione superficiale strofinandoli sul piano senza spolvero, sfruttando l'attrito.</div></div>
+            <div class="step-item"><div class="step-bullet">▸</div><div>Riponi in cassettine coperte. Attendi di nuovo il <em>raddoppio</em> prima della stesura.</div></div>
+          </div>
+          <div class="nota-box">✓ Il momento giusto per stendere è cruciale. Fai prove (impronta col dito, osservazione alveoli) per calibrare i tempi nelle prossime produzioni.</div>
+        </div>
+      </div>
+
+      <!-- 05 -->
+      <div class="fase-card">
+        <div class="fase-number">
+          <div class="fase-num-label">05</div>
+        </div>
+        <div class="fase-body">
+          <div class="fase-header">
+            <span class="fase-icon">🔥</span>
+            <div class="fase-title">Stesura, Cottura &amp; Conservazione</div>
+            <span class="fase-timing">Fase 5 di 5</span>
+          </div>
+          <div class="step-list">
+            <div class="step-item"><div class="step-bullet">▸</div><div><strong>Stesura:</strong> ribalta il panetto su abbondante spolvero. Sigilla i bordi con i polpastrelli, poi stendi con punzonature decise a dita larghe.</div></div>
+            <div class="step-item"><div class="step-bullet">▸</div><div>Trasferisci sulla pala senza tirare. Se in bianco cospargi con <em>olio EVO spray</em> in modo uniforme.</div></div>
+            <div class="step-item"><div class="step-bullet">▸</div><div><strong>Precottura:</strong> platea <em>240–250°C</em>, cielo 5–10°C più basso. Primi <em>6 minuti senza aprire</em> → gira 180° → altri <em>8–9 minuti</em>.</div></div>
+            <div class="step-item"><div class="step-bullet">▸</div><div>Sforna su <strong>gratella d'acciaio</strong>, lascia riposare qualche minuto. Sigilla in sacchetti per alimenti.</div></div>
+            <div class="step-item"><div class="step-bullet">▸</div><div><strong>Rigenero:</strong> se congelata, fai acclimatare. Forno a 230°C. Inforna 3–5 minuti. Puoi farcire prima o dopo il rigenero.</div></div>
+          </div>
+          <div class="param-chips">
+            <span class="chip highlight">Platea 240–250°C</span>
+            <span class="chip">Cielo −5/10°C</span>
+            <span class="chip">6' fissi → 180° → 8–9'</span>
+            <span class="chip">Rigenero 230°C / 3–5'</span>
+          </div>
+          <div class="shelf-grid">
+            <div class="shelf-card">
+              <div class="sh-label">❄ Abbattimento Positivo</div>
+              <div class="sh-val">7</div>
+              <div class="sh-unit">giorni (shelf life)</div>
+            </div>
+            <div class="shelf-card">
+              <div class="sh-label">🧊 Abbattimento Negativo</div>
+              <div class="sh-val">30</div>
+              <div class="sh-unit">giorni (shelf life)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /fase-list -->
+  </div>
+
+</div>
+</div>
+
+<footer>
+  <span>PizzaMath v1.0 — valori arrotondati a 1 decimale</span>
+  <span class="copyright">© Matteo Messina — tutti i diritti riservati</span>
+</footer>
+
+<script>
+  function switchTab(id, btn) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + id).classList.add('active');
+    btn.classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function fmt(n) {
+    if (n === 0) return '—';
+    return parseFloat(n.toFixed(1)).toLocaleString('it-IT');
+  }
+
+  function fmtBig(n) { return Math.round(n).toLocaleString('it-IT'); }
+
+  function updateScaleBar(idra) {
+    const segs = document.querySelectorAll('#idra-bar .scale-seg');
+    const norm = Math.min(Math.max((idra - 50) / 50, 0), 1);
+    const active = Math.round(norm * segs.length);
+    segs.forEach((s, i) => s.classList.toggle('active', i < active));
+  }
+
+  function calc() {
+    const idra     = parseFloat(document.getElementById('idratazione').value) || 0;
+    const percBiga = parseFloat(document.getElementById('percBiga').value) || 0;
+    const q0 = parseFloat(document.getElementById('q0').value) || 0;
+    const g0 = parseFloat(document.getElementById('g0').value) || 0;
+    const q1 = parseFloat(document.getElementById('q1').value) || 0;
+    const g1 = parseFloat(document.getElementById('g1').value) || 0;
+
+    document.getElementById('biga-badge').textContent = `BIGA ${percBiga}%`;
+    document.getElementById('th-biga').textContent    = `BIGA ${percBiga}%`;
+    updateScaleBar(idra);
+
+    const totImpasto = (q0 * g0) + (q1 * g1);
+    const alertEl = document.getElementById('alert-zero');
+    if (totImpasto === 0) { alertEl.classList.add('show'); return; }
+    alertEl.classList.remove('show');
+
+    const totFarina   = totImpasto / ((100 + idra) / 100);
+    const totAcqua    = totImpasto - totFarina;
+    const totSale     = totFarina * 0.025;
+
+    const bigaFarina  = totFarina * (percBiga / 100);
+    const bigaAcqua   = totAcqua * 0.55;
+    const bigaSale    = bigaFarina * 0.02;
+    const bigaLievito = bigaFarina * 0.008;
+
+    const rinfFarina  = totFarina - bigaFarina;
+    const rinfAcqua   = totAcqua - bigaAcqua;
+    const rinfSale    = totSale - bigaSale;
+    const rinfMalto   = bigaFarina * 0.012;
+
+    const totLievito  = bigaLievito;
+    const totMalto    = rinfMalto;
+
+    // Summary
+    document.getElementById('s-tot').textContent     = fmtBig(totImpasto);
+    document.getElementById('s-farina').textContent  = fmtBig(totFarina);
+    document.getElementById('s-acqua').textContent   = fmtBig(totAcqua);
+    document.getElementById('s-sale').textContent    = parseFloat(totSale.toFixed(1));
+    document.getElementById('s-lievito').textContent = parseFloat(totLievito.toFixed(1));
+
+    // Table
+    document.getElementById('biga-farina').textContent  = fmt(bigaFarina);
+    document.getElementById('rinf-farina').textContent  = fmt(rinfFarina);
+    document.getElementById('tot-farina').textContent   = fmt(totFarina);
+    document.getElementById('biga-acqua').textContent   = fmt(bigaAcqua);
+    document.getElementById('rinf-acqua').textContent   = fmt(rinfAcqua);
+    document.getElementById('tot-acqua').textContent    = fmt(totAcqua);
+    document.getElementById('biga-sale').textContent    = fmt(bigaSale);
+    document.getElementById('rinf-sale').textContent    = fmt(rinfSale);
+    document.getElementById('tot-sale').textContent     = fmt(totSale);
+    document.getElementById('biga-lievito').textContent = fmt(bigaLievito);
+    document.getElementById('rinf-lievito').textContent = '—';
+    document.getElementById('tot-lievito').textContent  = fmt(totLievito);
+    document.getElementById('biga-malto').textContent   = '—';
+    document.getElementById('rinf-malto').textContent   = fmt(rinfMalto);
+    document.getElementById('tot-malto').textContent    = fmt(totMalto);
+
+    const bigaTot = bigaFarina + bigaAcqua + bigaSale + bigaLievito;
+    const rinfTot = rinfFarina + rinfAcqua + rinfSale + rinfMalto;
+    document.getElementById('biga-tot').textContent = fmtBig(bigaTot);
+    document.getElementById('rinf-tot').textContent = fmtBig(rinfTot);
+    document.getElementById('tot-imp').textContent  = fmtBig(bigaTot + rinfTot);
+  }
+
+  function resetValues() {
+    document.getElementById('idratazione').value = 80;
+    document.getElementById('percBiga').value    = 80;
+    document.getElementById('q0').value          = 3;
+    document.getElementById('g0').value          = 400;
+    document.getElementById('q1').value          = 0;
+    document.getElementById('g1').value          = 0;
+    calc();
+  }
+
+  calc();
+</script>
+</body>
+</html>
